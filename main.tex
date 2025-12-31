@@ -1,0 +1,133 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[utf8]{inputenc}
+\usepackage[portuguese]{babel}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+
+% Garante que 'Keywords' apareça como 'Palavras-chave'
+\renewcommand\IEEEkeywordsname{Palavras-chave}
+
+\begin{document}
+
+\title{Análise Comparativa de Estratégias de Transfer Learning no Dataset CIFAR-10: Do Baseline ao Fine-Tuning}
+
+\author{\IEEEauthorblockN{Gian Pedro Rodrigues}
+\IEEEauthorblockA{\textit{Programa de Pós-graduação em Informática (PPGI)} \\
+\textit{Universidade Tecnológica Federal do Paraná (UTFPR)}\\
+Cornélio Procópio, Brasil}
+}
+
+\maketitle
+
+\begin{abstract}
+Este trabalho apresenta um estudo prático sobre classificação de imagens utilizando Redes Neurais Convolucionais (CNNs) no contexto da disciplina de Visão Computacional. O objetivo foi avaliar o impacto de técnicas de Data Augmentation e Fine-Tuning aplicadas sobre uma arquitetura MobileNetV2 pré-treinada (Transfer Learning) no dataset CIFAR-10. Foram realizados três experimentos incrementais: (1) Baseline estático, (2) Introdução de Augmentation e (3) Fine-Tuning com otimização de topologia. Os resultados demonstraram que, embora o Data Augmentation tenha inicialmente reduzido a acurácia de validação (de 79,29\% para 73,83\%) devido ao aumento da complexidade da tarefa, a aplicação subsequente de Fine-Tuning permitiu que o modelo adaptasse suas camadas profundas, atingindo a melhor performance global de 82,39\%, superando a abordagem ingênua inicial e garantindo maior robustez e generalização.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Visão Computacional, CIFAR-10, Transfer Learning, MobileNetV2, Fine-Tuning, CNN.
+\end{IEEEkeywords}
+
+\section{Introdução}
+A classificação de imagens em cenários com recursos computacionais limitados é um desafio constante na área de Visão Computacional. Modelos profundos tendem a exigir vastas quantidades de dados e poder de processamento. Nesse contexto, o uso de \textit{Transfer Learning} — a reutilização de pesos de redes treinadas em grandes datasets como a ImageNet — consolidou-se como uma estratégia vital para acelerar o treinamento e melhorar a convergência em datasets menores.
+
+Este projeto utiliza o dataset CIFAR-10~\cite{krizhevsky2009}, uma referência na literatura composta por 60.000 imagens de $32 \times 32$ pixels distribuídas em 10 classes (avião, automóvel, pássaro, etc.). A baixa resolução das imagens impõe dificuldades adicionais para a extração de características semânticas. O objetivo principal deste trabalho é investigar como superar uma abordagem base (\textit{Baseline}) através de melhorias de pré-processamento e ajustes na arquitetura da rede.
+
+\section{Metodologia}
+
+\subsection{Base de Dados e Pré-processamento}
+Utilizou-se o dataset CIFAR-10 oficial da biblioteca Keras, dividido em 50.000 imagens para treino e 10.000 para teste. As imagens foram normalizadas para o intervalo $[0, 1]$ para facilitar a convergência do gradiente.
+
+Um desafio técnico abordado foi a dimensão nativa de $32 \times 32$ pixels, que é pequena para redes profundas modernas. Para mitigar isso, foi aplicada uma camada de \textit{Upsampling} (interpolação) para $96 \times 96$ pixels na entrada da rede, permitindo que a arquitetura MobileNetV2 preservasse a hierarquia de características espaciais com maior eficiência.
+
+\subsection{Arquitetura e Experimentos}
+A arquitetura base escolhida foi a \textbf{MobileNetV2}~\cite{sandler2018}, conhecida por sua eficiência através de convoluções separáveis em profundidade (\textit{Depthwise Separable Convolutions}). Foram conduzidos três experimentos sequenciais, todos treinados por 15 épocas com otimizador Adam e função de perda \textit{Sparse Categorical Crossentropy}.
+
+\subsubsection{Experimento 1: Baseline}
+Utilizou-se a MobileNetV2 como extrator de características fixo, com pesos congelados (\textit{frozen}) da ImageNet. A "cabeça" de classificação foi substituída por uma camada de \textit{Global Average Pooling} seguida de uma camada densa \textit{Softmax}. O objetivo foi estabelecer um limiar de desempenho sem intervenções complexas.
+
+\subsubsection{Experimento 2: Data Augmentation}
+Para combater o \textit{overfitting} (superajuste) e aumentar a robustez do modelo, introduziu-se um pipeline de aumento de dados em tempo de execução~\cite{shorten2019} contendo:
+\begin{itemize}
+    \item \textit{RandomFlip} (Horizontal);
+    \item \textit{RandomRotation} (fator 0.1);
+    \item \textit{RandomZoom} (fator 0.1).
+\end{itemize}
+Essa técnica força a rede a aprender padrões invariantes à posição e orientação, em vez de memorizar pixels específicos.
+
+\subsubsection{Experimento 3: Fine-Tuning e Topologia}
+Para a otimização final, realizou-se o \textit{Fine-Tuning} (Ajuste Fino). Descongelou-se as últimas 40 camadas da MobileNetV2, permitindo que os filtros de alto nível se adaptassem às especificidades do CIFAR-10. Adicionalmente, a topologia da cabeça de classificação foi otimizada com a inserção de \textit{BatchNormalization} para estabilizar as ativações e \textit{Dropout} (0.4) para regularização, seguidos de ativação GELU.
+
+\section{Resultados e Discussão}
+
+A Tabela~\ref{tab:resultados} sumariza a acurácia final de validação obtida em cada etapa do estudo.
+
+\begin{table}[htbp]
+\caption{Comparativo de Acurácia Final (15 Épocas)}
+\begin{center}
+\begin{tabular}{|c|c|c|}
+\hline
+\textbf{Experimento} & \textbf{Descrição} & \textbf{Acurácia (Val)} \\
+\hline
+Exp 1 & Baseline (Transfer Learning) & 79,29\% \\
+\hline
+Exp 2 & Data Augmentation & 73,83\% \\
+\hline
+\textbf{Exp 3} & \textbf{Fine-Tuning + Nova Arq.} & \textbf{82,39\%} \\
+\hline
+\end{tabular}
+\label{tab:resultados}
+\end{center}
+\end{table}
+
+\subsection{Análise da Evolução}
+A Figura~\ref{fig:evolucao} apresenta as curvas de aprendizado. O \textbf{Baseline} atingiu rapidamente um platô de 79\%, indicando uma memorização das características estáticas.
+
+No \textbf{Experimento 2}, a acurácia caiu para 73,83\%. Embora pareça um retrocesso, este comportamento é cientificamente esperado: ao introduzir distorções nas imagens, o problema torna-se mais complexo para uma rede com pesos congelados. O modelo deixa de "decorar" o dataset, mas sofre para aprender com a capacidade limitada dos pesos fixos.
+
+O \textbf{Experimento 3} validou a hipótese do trabalho. Ao permitir o ajuste dos pesos internos (\textit{Fine-Tuning}), o modelo recuperou a capacidade de aprendizado, superando o Baseline e atingindo \textbf{82,39\%}. A curva vermelha na Figura~\ref{fig:evolucao} demonstra um aprendizado contínuo e robusto.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.45\textwidth]{grafico_final.png}
+\caption{Comparativo de evolução da acurácia. A abordagem de Fine-Tuning (Exp 3) demonstra superioridade no longo prazo.}
+\label{fig:evolucao}
+\end{figure}
+
+\subsection{Análise de Erros e Matriz de Confusão}
+A inspeção visual (Figura~\ref{fig:visual}) e a Matriz de Confusão (Figura~\ref{fig:matriz}) revelam padrões interessantes. O modelo apresenta excelente desempenho em classes visualmente distintas, como "Sapo" ou "Navio".
+
+Os erros principais concentram-se em pares semanticamente similares. Conforme observado na Matriz de Confusão, há uma incidência notável de falsos positivos entre as classes "Automóvel" e "Caminhão", bem como entre "Gato" e "Cachorro". Isso ocorre devido à similaridade de formas e texturas nessas classes (e.g., rodas, pelos, orelhas) e à baixa resolução de entrada, que dificulta a distinção de detalhes finos.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.45\textwidth]{analise_visual.png}
+\caption{Predições do modelo final: acertos com alta confiança (topo) e erros baseados em similaridade visual (fundo).}
+\label{fig:visual}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.45\textwidth]{matriz_confusao.png}
+\caption{Matriz de Confusão do Experimento 3. Note a diagonal principal escura (acertos) e as confusões sutis entre veículos e animais.}
+\label{fig:matriz}
+\end{figure}
+
+\newpage
+\section{Conclusão}
+O projeto demonstrou que o uso isolado de Transfer Learning (Baseline) é insuficiente para maximizar o desempenho em dados de baixa resolução. A combinação estratégica de \textit{Data Augmentation} para regularização e \textit{Fine-Tuning} para adaptação de características provou-se eficaz, elevando a acurácia final para 82,39\%. Trabalhos futuros podem explorar arquiteturas baseadas em \textit{Vision Transformers} (ViT) para mitigar as confusões entre classes similares.
+
+\begin{thebibliography}{00}
+
+\bibitem{krizhevsky2009} A. Krizhevsky, ``Learning Multiple Layers of Features from Tiny Images,'' Tech. Rep., 2009.
+
+\bibitem{sandler2018} M. Sandler, A. Howard, M. Zhu, A. Zhmoginov, and L. Chen, ``MobileNetV2: Inverted Residuals and Linear Bottlenecks,'' in \textit{Proc. IEEE Conf. Comput. Vis. Pattern Recognit. (CVPR)}, 2018, pp. 4510--4520.
+
+\bibitem{shorten2019} C. Shorten and T. M. Khoshgoftaar, ``A survey on Image Data Augmentation for Deep Learning,'' \textit{J. Big Data}, vol. 6, no. 60, 2019.
+
+\end{thebibliography}
+
+\end{document}
